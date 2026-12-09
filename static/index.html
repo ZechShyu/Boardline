@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>板线 1.0.2 | A 股异动测算</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/calc.js" defer></script>
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-inner"><div class="mark"><span aria-hidden="true"><svg width="25" height="23" viewBox="0 0 25 23"><path d="M2 20h6v-5h6v-5h6V4h4" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><strong>板线</strong><small>沪深主板</small></div><div class="top-actions"><span class="tag">1.0.2</span><button id="theme-toggle" type="button" aria-pressed="false">深色模式</button><span id="theme-status" class="sr" role="status"></span></div></div></header>
+<main class="wrap">
+<section class="lookup-panel" aria-label="个股查询">
+<div class="lead"><h1>A 股异动测算</h1><p>输入个股名称或代码，查看 10 日和 30 日异动；支持盘中测算、连板推演和安全收盘价测算。</p></div>
+<form id="lookup"><label class="sr" for="query">股票名称或代码</label><input id="query" maxlength="26" placeholder="输入股票名称或代码，例如 四川长虹 / 600839" required><button id="search">查询个股</button></form>
+<div id="matches" class="matches"></div>
+<p id="status" role="status" aria-live="polite"></p>
+</section>
+<details id="import-panel" class="import-panel">
+<summary>离线导入数据</summary>
+<p class="soft">每行一条收盘记录：<code>日期,个股收盘价,指数点位</code>，至少 11 行；给到 31 行以上可同时支持 30 日窗口。可选加第 4 列综指点位。整个过程不需要联网。</p>
+<div class="import-fields">
+<input id="import-code" maxlength="12" placeholder="代码，如 600839" aria-label="股票代码">
+<input id="import-name" maxlength="40" placeholder="名称（可选）" aria-label="股票名称">
+</div>
+<textarea id="import-csv" rows="6" spellcheck="false" placeholder="2026-11-16,5.68,3761.98&#10;2026-11-17,5.76,3751.29"></textarea>
+<button id="import-submit" type="button">载入数据</button>
+<p id="import-status" class="soft" role="status"></p>
+</details>
+<aside class="benchmark-notice" aria-labelledby="benchmark-title">
+<strong id="benchmark-title">异动基准不是行情首页的常用指数</strong>
+<p>沪市用 <b>上证 A 股指数（000002）</b>，不是上证指数（000001）；深市用 <b>深证 A 股指数（399107）</b>，不是深证综指（399106），也不是深证成指（399001）。指数不同，点位不能直接比较。</p>
+</aside>
+<nav class="mode-bar" aria-label="测算模式"><div role="group" aria-label="偏离窗口"><span class="mode-caption" aria-hidden="true">偏离窗口</span><button type="button" id="mode10" class="ghost" aria-pressed="true">10 日异动</button><button type="button" id="mode30" class="ghost" aria-pressed="false">30 日异动</button></div><div role="group" aria-label="测算方式"><span class="mode-caption" aria-hidden="true">测算方式</span><button type="button" id="modeclose" class="ghost" aria-pressed="true">连板推演</button><button type="button" id="modeprice" class="ghost" aria-pressed="false">价格推演</button><button type="button" id="modelive" class="ghost" aria-pressed="false">盘中测算</button></div></nav>
+<section id="results" hidden>
+<div class="labelrow identity"><div><h2 id="company"></h2><p id="source" class="soft"></p></div><span id="dataset-kind" class="chip"></span></div>
+<div class="metrics">
+<div class="card major"><span>10 日累计偏离</span><strong id="deviation"></strong><small id="signal"></small></div>
+<div class="card"><span>个股累计涨跌</span><strong id="stock-return"></strong><small id="span"></small></div>
+<div class="card"><span>基准累计涨跌</span><strong id="index-return"></strong><small id="basis"></small></div>
+<div class="card distances"><span>距上涨异动线 <small>百分点 · 固定 10 日</small></span><dl><div><dd id="upper-distance"></dd></div></dl></div>
+</div>
+<section class="panel" aria-labelledby="scenario-title">
+<div class="labelrow panel-title"><div><h2 id="scenario-title">连板推演</h2><p id="headline" aria-live="polite"></p></div><span class="chip">未来 10 个交易日</span></div>
+<div class="scenario-bar">
+<div><h3>基准累计涨跌</h3><p class="soft" id="context"></p></div>
+<label class="slider"><span class="sr">基准累计涨跌滑块</span><input id="shock" type="range" min="-10" max="10" step=".01" value="0"><span class="ends"><span>−10%</span><span>0%</span><span>+10%</span></span></label>
+<label class="number"><span class="sr">基准累计涨跌百分比</span><input id="cumulative" type="number" min="-10" max="10" step=".01" value="0.00" inputmode="decimal"><span aria-hidden="true">%</span></label>
+<button id="reset" class="text" type="button">重置</button>
+</div>
+<div id="thresholds" class="thresholds" hidden>
+<article><h3 id="avoid-title"></h3><strong id="avoid-point"></strong><p id="avoid-detail"></p><p id="avoid-slider" class="slider-answer"></p></article>
+<article><h3 id="early-title"></h3><strong id="early-point"></strong><p id="early-detail"></p><p id="early-slider" class="slider-answer"></p><p id="early-touch" hidden></p></article>
+</div>
+<p id="threshold-note" class="soft threshold-note" hidden>点位只改所示当天；滑块从 T+1 调整并保持不变，可能让更早的交易日先触线。</p>
+<div class="labelrow table-heading"><h3>逐日推演</h3><span class="soft">点击日期查看其滚动基期。</span></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="连板逐日推演表"><table>
+<thead><tr><th>交易日</th><th>涨停价</th><th>实际日涨幅</th><th>假设指数</th><th>滚动基期</th><th>10 日偏离</th><th>异动结果</th></tr></thead>
+<tbody id="forecast"></tbody></table></div>
+<p class="table-foot soft">T+n 是 T 日收盘后的第 n 个交易日，日期跳过周末和休市日；标有「预计」的日期以交易所公告为准。表内偏离是固定 10 日读数，异动结果另检查 1–10 日候选窗口。</p>
+<details class="calc-details" id="window-details">
+<summary>查看偏离走势与滚动窗口</summary>
+<figure class="chart"><figcaption><strong>10 日偏离走势</strong><span>悬停任意一列看读数 · 虚线：触线阈值</span></figcaption><svg id="curve" viewBox="0 0 640 215" role="group" aria-label="滚动偏离趋势"></svg></figure>
+<div class="window"><h3>滚动窗口 <span id="window-day"></span></h3><p class="soft">11 个收盘点构成 10 个交易日回报；向后一天，最早一点移出。</p>
+<ol id="window-tape" aria-label="选中日计算窗口中的收盘点"></ol></div>
+</details>
+</section>
+</section>
+<section id="wide30" class="panel" hidden aria-labelledby="wide-title">
+<div class="labelrow"><div><h2 id="wide-title">30 日异动 · 价格推演</h2><p id="wide-id" class="soft"></p></div><div class="wide-meta"><span class="chip" id="wide-horizon"></span><span class="chip" id="wide-gates"></span></div></div>
+<p id="wide-status" class="mode-status" role="status"></p>
+<div id="wide-results" hidden><div class="scenario-wide"><label>基准累计涨跌 <input id="wide-shock" type="text" value="0.00" inputmode="decimal" aria-describedby="wide-shock-hint"> %</label><span id="wide-shock-hint" class="soft">正数上涨，负数下跌（±10%）；T+1 一次调整，之后持平</span><button id="wide-reset" class="ghost" type="button">恢复持平</button></div>
+<div class="table-wrap" tabindex="0" role="region" aria-labelledby="wide-title wide-horizon"><table class="wide-table"><thead><tr><th>交易日</th><th scope="col" class="wide-max">最高安全收盘价（理论）</th><th scope="col" id="wide-prior">前 29 日偏离</th><th>后续累计偏离</th><th scope="col" id="wide-deviation">最大安全累计涨幅</th><th>距上涨线</th><th scope="col" class="wide-safe">安全收盘区间</th></tr></thead><tbody id="wide-table"></tbody></table></div>
+<p id="wide-explanation" class="table-foot soft"></p><p class="table-foot soft">假设前序各日股价持平；最大安全累计涨幅按当前基准从 T 日收盘算至该行，仅代表该日理论上限，不保证此前不触线。理论价不受涨停限制，安全区间受涨跌停限制。「当日安全」表示整个可交易区间都不触线。「预计」日期以交易所公告为准。pp 为百分点。</p>
+</div></section>
+<section id="live-section" class="panel" hidden aria-labelledby="live-title">
+<div class="labelrow"><div><h2 id="live-title">盘中测算</h2><p id="live-id" class="soft"></p></div><button id="live-refresh" class="ghost" type="button">刷新行情</button></div>
+<p id="live-status" class="mode-status" role="status"></p><div id="live-results" hidden>
+<div class="metrics live-metrics"><div class="card"><span id="live-stock-label">个股现价</span><strong id="live-stock"></strong><small id="live-stock-day"></small></div><div class="card"><span id="live-index-label">基准现值</span><strong id="live-index"></strong><small id="live-index-day"></small></div><div class="card major"><span id="live-metric-label">累计偏离</span><strong id="live-deviation"></strong><small id="live-deviation-hint">按当前报价试算</small></div></div>
+<div class="thresholds live-thresholds"><article><h3>上涨异动</h3><strong id="live-up"></strong><p id="live-up-gap"></p><p id="live-up-detail"></p></article><article><h3>下跌异动</h3><strong id="live-down"></strong><p id="live-down-gap"></p><p id="live-down-detail"></p></article></div>
+<p class="table-foot soft">触发价假定基准收在所示点位。盘中（含午休）越线只是试算，实际以收盘数据及交易所认定为准。</p></div></section>
+<div id="empty" class="empty"><strong>先查询一只沪深主板个股</strong><p>可以输入股票名称或 6 位代码。查询后，再选择偏离窗口和测算方式。</p></div>
+<footer><p>情景测算不等同交易所认定，仅覆盖所选偏离指标，不覆盖多次同向异动或公告后自动重置。</p>
+<p><a href="https://www.sse.com.cn/lawandrules/sselawsrules2025/stocks/exchange/c/c_20260424_10816482.shtml" target="_blank" rel="noopener noreferrer">上交所规则</a> <span aria-hidden="true">/</span> <a href="https://www.szse.cn/lawrules/rule/trade/current/t20260424_620190.html" target="_blank" rel="noopener noreferrer">深交所规则</a></p></footer>
+</main>
+</body>
+</html>
