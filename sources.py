@@ -5,7 +5,8 @@
 
 这里没有、也不应该有任何密钥：接口为免鉴权的公开网页端点。
 
-如你是有权主体并认为本模块的使用方式不妥，请联系 3264205528@qq.com，我会移除它。
+如你是有权主体并认为本模块的使用方式不妥，请通过 GitHub Issues 反馈：
+https://github.com/ZechShyu/Boardline/issues
 """
 
 from urllib.parse import urlencode
