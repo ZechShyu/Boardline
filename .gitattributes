@@ -1,0 +1,9 @@
+# 统一行尾，避免不同平台 clone 后产生整文件差异。
+* text=auto eol=lf
+
+# Windows 批处理需要 CRLF，否则某些情况下 cmd 解析异常。
+*.bat text eol=crlf
+
+# 二进制文件，不做任何行尾或编码转换。
+*.png binary
+*.ico binary
